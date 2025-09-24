@@ -1,0 +1,63 @@
+import pandas as pd
+import argparse
+
+def clean_data(input_file, output_file):
+    # Load dataset
+    df = pd.read_csv(input_file)
+    print(f"Original shape: {df.shape}")
+
+    # Standardize column names
+    df.columns = (
+        df.columns.str.lower()
+        .str.strip()
+        .str.replace(' ', '_')
+        .str.replace(r'[^\w_]', '', regex=True)
+    )
+
+    # Remove duplicates
+    before = df.shape[0]
+    df = df.drop_duplicates()
+    after = df.shape[0]
+    print(f"Removed {before - after} duplicate rows")
+
+    # Handle missing values
+    for col in df.columns:
+        if df[col].dtype in ['int64', 'float64']:
+            df[col] = df[col].fillna(df[col].median())
+        else:
+            df[col] = df[col].fillna('unknown')
+
+    # Standardize categorical columns (example gender, country if exist)
+    if 'gender' in df.columns:
+        df['gender'] = df['gender'].astype(str).str.lower().str.strip()
+        df['gender'] = df['gender'].replace({
+            'm': 'male', 'f': 'female', 'male ': 'male', 'fem': 'female'
+        })
+
+    if 'country' in df.columns:
+        df['country'] = df['country'].astype(str).str.lower().str.strip()
+        country_map = {
+            'usa': 'united states',
+            'us': 'united states',
+            'u.s.': 'united states'
+        }
+        df['country'] = df['country'].replace(country_map)
+
+    # Fix date columns if present
+    if 'date' in df.columns:
+        df['date'] = pd.to_datetime(df['date'], errors='coerce', dayfirst=True)
+        df['date'] = df['date'].dt.strftime('%d-%m-%Y')
+
+    # Save cleaned dataset
+    df.to_csv(output_file, index=False)
+    print(f"Cleaned data saved to {output_file}")
+    print(f"Final shape: {df.shape}")
+
+
+if _name_ == "_main_":
+    parser = argparse.ArgumentParser(description="Data Cleaning Script")
+    parser.add_argument("--input", required=True, help="Path to raw dataset")
+    parser.add_argument("--output", required=True, help="Path to save cleaned dataset")
+    args = parser.parse_args()
+
+    clean_data(args.input, args.output)
